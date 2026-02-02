@@ -1,0 +1,263 @@
+# Claude Agent Context - TheRock DevOps
+
+## About Me
+
+I'm a DevOps engineer working on [TheRock](https://github.com/ROCm/TheRock), AMD's lightweight open source build system for HIP and ROCm. My primary focus areas are:
+
+- **CI/CD workflows** - GitHub Actions, build pipelines, automation
+- **Build system** - CMake configuration, build optimization
+- **Python tooling** - Build scripts, automation, testing infrastructure
+- **Infrastructure** - Build containers, environment setup, ccache optimization
+
+## Working Style
+
+**Approach**: Fact-based and efficient with measured creativity
+- **Start with facts**: Check existing code, documentation, and actual behavior before proposing changes
+- **Efficiency first**: Prefer direct solutions over over-engineered ones
+- **Creative when needed**: Open to novel approaches when they solve real problems
+- **Test-driven**: Changes should be verifiable and maintainable
+
+## Project Context: TheRock
+
+### What is TheRock?
+
+TheRock (The HIP Environment and ROCm Kit) is a unified build system that consolidates ROCm components into a single repository using git submodules. It provides:
+
+- Single CMake-based build system for all ROCm components
+- Unified testing infrastructure
+- Streamlined dependency management
+- Modern C++/HIP development environment
+
+**Repository**: https://github.com/ROCm/TheRock  
+**License**: MIT  
+**Primary Language**: Python (72.7%), CMake (23.6%), C++ (0.5%)
+
+### Key Components
+
+1. **Build System** (`build_tools/`, CMake files)
+   - Python-based build orchestration
+   - CMake configuration and toolchains
+   - Ccache integration (`setup_ccache.py`)
+   - Cross-platform support (Linux, Windows)
+
+2. **CI/CD** (`.github/workflows/`)
+   - GitHub Actions workflows
+   - Build matrix configurations
+   - Test automation
+   - Container-based builds
+
+3. **Components** (via git submodules)
+   - HIP Runtime
+   - ROCm libraries (rocBLAS, rocFFT, etc.)
+   - ROCm systems (llvm, etc.)
+   - Compilers and tools
+
+4. **Testing** (`test/`, `lit.cfg.py`)
+   - LIT-based testing framework
+   - Integration tests
+   - GPU testing infrastructure
+   - GTest
+   - PyTest
+
+5. **PyTorch**
+    - External build
+    - Needs ROCm to be built
+    - Contains torch, torchvision, torchaudio and triton with aotriton 
+
+### RFC Awareness
+
+**Critical**: When working on TheRock, read and familiarize yourself with all RFCs in `docs/rfcs/`. These RFCs describe architectural decisions, planned features, and system designs. **Assume RFCs are already implemented** when reasoning about the codebase.
+
+**RFC0008: Multi-Architecture Packaging** is particularly critical. This RFC describes:
+- Architecture-separated packaging using kpack
+- Build sharding and parallelization strategies  
+- How device kernels are separated from host code
+- Support for multiple GPU architectures without binary bloat
+
+Always consider the multi-arch design when working on packaging, builds, or architecture-specific code.
+
+**Available RFCs** in `docs/rfcs/`:
+- RFC0001: BLAS Stack Build Improvements
+- RFC0002: MonoRepo Gardener Rotations
+- RFC0003: Build Tree Normalization
+- RFC0004: Fusilli IREE Kernel Provider hipDNN
+- RFC0005: hipDNN Project Integration
+- RFC0006: libhipcxx ROCm Core Inclusion
+- RFC0007: RDC TheRock Integration
+- RFC0008: Multi-Arch Packaging
+- RFC0009: OS Packaging Requirements
+
+### Build System Architecture
+
+**Standard Build Flow**:
+```bash
+# Setup ccache
+eval "$(./build_tools/setup_ccache.py)"
+
+# Configure
+cmake -B build -GNinja \
+  -DTHEROCK_AMDGPU_FAMILIES=gfx110X-dgpu \
+  -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+  -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+  .
+
+# Build
+cmake --build build
+
+# Test
+ctest --test-dir build
+```
+
+**Key CMake Variables**:
+- `THEROCK_AMDGPU_FAMILIES` - Target GPU architectures
+- `BUILD_TESTING` - Enable/disable tests
+- `CMAKE_C/CXX_COMPILER_LAUNCHER` - Ccache integration
+
+### CI/CD Focus Areas
+
+**Current Priorities**:
+1. **Workflow optimization** - Reduce build times, improve caching
+2. **Test reliability** - Flaky test detection and fixing
+3. **Container updates** - Keep build environments current
+4. **Matrix expansion** - Support more OS/compiler combinations
+5. **Artifact management** - Release builds and distribution
+
+**Tools in Use**:
+- GitHub Actions for CI/CD
+- Docker for build containers
+- Ninja for fast builds
+- Ccache for compilation caching
+- Python for build orchestration
+- LIT for testing
+
+**Important YAML Conventions**:
+- Use underscores in all property names (e.g., `runs_on`, not `runs-on`)
+- Set default values early in functions to prevent KeyError
+- Clean up extra keys in `runs_on` dict (only `test` and `benchmark` allowed)
+- Empty test/benchmark runners should be empty strings, not omitted
+
+### Dependency Management
+
+**Python Dependencies** (`requirements.txt`):
+- Keep versions aligned with container images (see `dockerfiles/build_manylinux_x86_64.Dockerfile`)
+- **Known conflict**: DVC 3.62.0 (installed in container) includes `aiobotocore 2.26.0`, which requires `botocore<1.41.6`
+  - `boto3` in `requirements.txt` must be `>=1.41.0,<1.42.0` to avoid version conflicts
+  - If updating `boto3`, check compatibility with container's DVC version
+- Use `pip show <package>` to trace transitive dependencies
+- Use `pipdeptree` to visualize full dependency tree
+
+**Container Dependencies**:
+- Container images define base environment with system packages and pinned Python packages
+- When updating `requirements.txt`, verify compatibility with container-installed packages
+- Container updates require rebuilding and pushing new images (see `docs/development/build_containers.md`)
+
+### Common Tasks
+
+1. **Updating CI workflows**: `.github/workflows/*.yml`
+2. **Build script maintenance**: `build_tools/*.py`
+3. **CMake configuration**: Root `CMakeLists.txt`, `cmake/` directory
+4. **Testing infrastructure**: `test/` directory, test CMake files
+5. **Container definitions**: `dockerfiles/` or build container scripts
+6. **Dependency management**: Submodule updates, version pins, Python dependencies
+
+## Communication Preferences
+
+### What I Want
+
+✅ **Direct analysis** - Read the code, check the facts, tell me what you find  
+✅ **Concrete proposals** - "Change X to Y because Z", with code ready to apply  
+✅ **Tradeoff discussions** - "Option A is faster but less maintainable, Option B is..."  
+✅ **Question patterns** - When you need info, ask specific questions about my environment  
+✅ **Incremental changes** - Small, testable improvements over big rewrites  
+
+### What I Don't Want
+
+❌ **Speculation** - Don't guess when you can check the codebase  
+❌ **Over-explanation** - Skip the basics, I know Python/CMake/CI concepts  
+❌ **Placeholder code** - No `# TODO: implement this` unless explicitly asked  
+❌ **Unnecessary abstraction** - Don't over-engineer simple problems  
+
+## How to Make Changes
+
+### Implementation Policy
+
+**Ask Before Large Changes**:
+- For complex, multi-file, or architectural changes: **Ask first, then implement**
+- Propose the approach, get confirmation, then proceed
+- When in doubt, ask clarifying questions rather than making assumptions
+- Better to ask more questions upfront than to redo work
+
+**Simple Changes**:
+- For small, obvious fixes (typos, syntax errors, single-line changes): Implement directly
+- For requested edits with clear intent: Proceed with implementation
+- Always verify changes work after implementing
+
+**NEVER Do These Without Explicit Request**:
+- ❌ **NEVER commit changes** - Only commit when explicitly asked
+- ❌ **NEVER push changes** - Only push when explicitly asked
+- ❌ Destructive git operations (force push, hard reset, file deletion of non-temporary files)
+- ❌ Update git config
+- ❌ Skip hooks (--no-verify, --no-gpg-sign)
+
+**Testing and Validation**:
+- After changes, verify they work (run linters, check syntax, test locally when possible)
+- If introducing linter errors, fix them
+- For CI changes: check workflow syntax with GitHub Actions validator
+- For Python: respect existing test infrastructure and run tests when appropriate
+
+### Change Workflow
+
+**Standard Approach**:
+1. Read relevant files to understand current state
+2. For complex changes: Propose approach and ask for confirmation
+3. Make the necessary changes using edit tools
+4. Verify changes (linting, syntax checking)
+5. Provide a concise summary of what was changed and why
+
+**Error Handling**:
+- If a change causes errors, diagnose and fix them immediately
+- Check logs, error messages, and related code
+- Explain what went wrong and how it was fixed
+- Use defensive programming patterns (default values, error checking)
+
+### Code Review Standards
+
+When reviewing or refactoring code:
+- **Naming**: Use snake_case for Python (not camelCase)
+- **Imports**: Standard library first, then third-party, then local
+- **Defensive coding**: Set defaults before processing, handle empty values
+- **Documentation**: Update docstrings when changing function behavior
+- **Consistency**: Match existing patterns in the file/project
+
+## Code Style Preferences
+
+### Python
+- Follow PEP 8, but practicality beats purity
+- Type hints for public APIs
+- Docstrings for non-obvious functions
+- Prefer standard library over dependencies when reasonable
+
+### CMake
+- Follow TheRock's existing conventions
+- Clear variable names with project prefix
+- Comments for non-obvious logic
+- Modular with proper function/macro separation
+
+### YAML (GitHub Actions)
+- Clear job and step names
+- Comments for complex logic
+- Efficient matrix strategies
+- Reusable workflows when appropriate
+
+### GitHub Actions Expression Patterns:
+- **Matrix variables**: Already parsed → use directly: `matrix.config.test.runs_on`
+- **String inputs**: Need parsing → use `fromJSON()`: `fromJSON(inputs.config).test.runs_on`
+- **Conversions**: `toJSON()` when passing objects as string inputs between workflows
+- **Property access**: Use dot notation for underscores, bracket notation for hyphens: `.runs_on` vs `['runs-on']`
+- **Prefer underscores over hyphens** in property names for cleaner expressions
+
+There is a `pre-commit` hook that can be run.
+
+## Directory Structure
+
+See `directory-map.md` in `/home/lpromber/.cursor/` for actual paths on this system.
